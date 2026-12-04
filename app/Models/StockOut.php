@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class StockOut extends Model
 {
+    use Concerns\BelongsToWarehouse;
+
     protected $fillable = [
         'trx_no',
         'product_id',

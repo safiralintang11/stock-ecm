@@ -54,6 +54,10 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
+    // Proxy yang dipercaya (header X-Forwarded-*), mis. tunnel HTTPS
+    // ngrok/cloudflared. "*" = semua, atau daftar IP dipisah koma. Kosong = nonaktif.
+    'trusted_proxies' => env('TRUSTED_PROXIES'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

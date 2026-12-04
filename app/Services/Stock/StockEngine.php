@@ -8,6 +8,7 @@ use App\Models\MainStock;
 use App\Models\Product;
 use App\Models\StockHistory;
 use App\Models\User;
+use App\Support\WarehouseContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -205,6 +206,7 @@ class StockEngine
     ): AuditLog {
         return AuditLog::create([
             'user_id' => ($user ?? Auth::user())?->id,
+            'warehouse_id' => app(WarehouseContext::class)->id() ?: null,
             'action' => $action,
             'module' => $module,
             'sku' => $sku,
@@ -223,7 +225,7 @@ class StockEngine
         $like = $prefix.'-'.$date->format('Ymd').'-%';
 
         $last = DB::table($table)
-            ->where($dateColumn, $date->toDateString())
+            ->whereDate($dateColumn, $date->toDateString())
             ->where('trx_no', 'like', $like)
             ->lockForUpdate()
             ->orderByDesc('trx_no')

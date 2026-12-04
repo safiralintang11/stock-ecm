@@ -24,12 +24,12 @@ class StockFlowTest extends TestCase
 
         $this->admin = User::create([
             'name' => 'Monica', 'email' => 'monica@stockecm.test',
-            'password' => 'password', 'role' => 'admin', 'is_active' => true,
+            'password' => 'password', 'role' => 'admin', 'warehouse_id' => $this->warehouseId(), 'is_active' => true,
         ]);
 
         $this->gudang = User::create([
             'name' => 'Novan', 'email' => 'novan@stockecm.test',
-            'password' => 'password', 'role' => 'gudang', 'is_active' => true,
+            'password' => 'password', 'role' => 'gudang', 'warehouse_id' => $this->warehouseId(), 'is_active' => true,
         ]);
 
         $this->product = Product::create([

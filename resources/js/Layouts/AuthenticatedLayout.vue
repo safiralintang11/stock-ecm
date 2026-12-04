@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { Link, usePage } from '@inertiajs/vue3'
+import { Link, router, usePage } from '@inertiajs/vue3'
 import ApplicationLogo from '@/Components/ApplicationLogo.vue'
 import Dropdown from '@/Components/Dropdown.vue'
 import DropdownLink from '@/Components/DropdownLink.vue'
@@ -62,7 +62,24 @@ const icons = {
     shield: 'M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-4z',
 }
 
-const roleBadge = computed(() => (isAdmin.value ? 'Admin' : 'Gudang'))
+const roleBadge = computed(() => user.value?.role_label ?? (isAdmin.value ? 'Admin' : 'Gudang'))
+
+// ---- Gudang aktif ----
+const isSuperAdmin = computed(() => !!user.value?.is_super_admin)
+const currentWarehouse = computed(() => page.props.warehouse)
+const warehouses = computed(() => page.props.warehouses ?? [])
+const switching = ref(false)
+
+const switchWarehouse = (event) => {
+    const id = Number(event.target.value)
+    if (!id || id === currentWarehouse.value?.id) return
+
+    switching.value = true
+    router.post(route('warehouse.switch'), { warehouse_id: id }, {
+        preserveScroll: true,
+        onFinish: () => (switching.value = false),
+    })
+}
 </script>
 
 <template>
@@ -134,6 +151,27 @@ const roleBadge = computed(() => (isAdmin.value ? 'Admin' : 'Gudang'))
                             </svg>
                         </button>
                         <ApplicationLogo class="h-8 w-auto lg:hidden" />
+
+                        <!-- Gudang aktif: Super Admin bisa pindah gudang -->
+                        <label v-if="isSuperAdmin" class="ml-1 flex items-center gap-2" title="Pilih gudang yang dikelola">
+                            <svg class="hidden h-5 w-5 text-brand-600 sm:block" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 21V9l9-6 9 6v12M9 21v-6h6v6" />
+                            </svg>
+                            <select
+                                :value="currentWarehouse?.id"
+                                :disabled="switching"
+                                class="rounded-lg border-brand-300 bg-brand-50 py-1.5 pl-3 pr-8 text-sm font-semibold text-brand-800 focus:border-brand-500 focus:ring-brand-500"
+                                @change="switchWarehouse"
+                            >
+                                <option v-for="w in warehouses" :key="w.id" :value="w.id">{{ w.name }}</option>
+                            </select>
+                        </label>
+                        <span
+                            v-else-if="currentWarehouse"
+                            class="ml-1 rounded-lg bg-brand-50 px-3 py-1.5 text-sm font-semibold text-brand-800"
+                        >
+                            {{ currentWarehouse.name }}
+                        </span>
                     </div>
 
                     <div class="hidden text-sm font-medium text-slate-500 sm:block">

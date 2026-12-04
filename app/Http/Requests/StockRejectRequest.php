@@ -8,7 +8,7 @@ class StockRejectRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return in_array($this->user()->role, ['admin', 'gudang']);
+        return in_array($this->user()->role, \App\Models\User::ROLES, true);
     }
 
     public function rules(): array

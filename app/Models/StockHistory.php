@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class StockHistory extends Model
 {
+    use Concerns\BelongsToWarehouse;
+
     public const TYPES = [
         'INITIAL_STOCK',
         'STOCK_IN',

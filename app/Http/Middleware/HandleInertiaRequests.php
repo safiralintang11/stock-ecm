@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Warehouse;
+use App\Support\WarehouseContext;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -29,17 +31,26 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $user = $request->user();
+        $current = app(WarehouseContext::class)->warehouse();
+
         return [
             ...parent::share($request),
             'auth' => [
-                'user' => $request->user() ? [
-                    'id' => $request->user()->id,
-                    'name' => $request->user()->name,
-                    'email' => $request->user()->email,
-                    'role' => $request->user()->role,
-                    'is_admin' => $request->user()->isAdmin(),
+                'user' => $user ? [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'role' => $user->role,
+                    'role_label' => $user->roleLabel(),
+                    'warehouse_id' => $user->warehouse_id,
+                    'is_admin' => $user->isAdmin(),
+                    'is_super_admin' => $user->isSuperAdmin(),
                 ] : null,
             ],
+            // Gudang aktif + daftar gudang (untuk pemilih gudang Super Admin & form user)
+            'warehouse' => $current ? ['id' => $current->id, 'code' => $current->code, 'name' => $current->name] : null,
+            'warehouses' => fn () => $user ? Warehouse::orderBy('id')->get(['id', 'code', 'name']) : [],
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),

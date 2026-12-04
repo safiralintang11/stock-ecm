@@ -4,6 +4,8 @@ namespace Database\Seeders;
 
 use App\Models\Product;
 use App\Models\User;
+use App\Models\Warehouse;
+use App\Support\WarehouseContext;
 use App\Services\Stock\StockInService;
 use App\Services\Stock\StockOutService;
 use App\Services\Stock\StockTransferService;
@@ -25,6 +27,14 @@ class DemoDataSeeder extends Seeder
             ['name' => 'Mie Instan', 'sku' => 'PRD005', 'carton_qty' => 40, 'unit' => 'PCS', 'min_stock' => 5, 'in' => 100, 'transfer' => 10, 'out' => 10],
         ];
 
+        // Data demo stok masuk ke Gudang Surabaya
+        $surabaya = Warehouse::where('code', 'SBY')->value('id');
+
+        app(WarehouseContext::class)->using($surabaya, fn () => $this->seedProducts($products, $novan, $today));
+    }
+
+    protected function seedProducts(array $products, User $novan, Carbon $today): void
+    {
         foreach ($products as $row) {
             $product = Product::updateOrCreate(
                 ['sku' => $row['sku']],

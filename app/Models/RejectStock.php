@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class RejectStock extends Model
 {
+    use Concerns\BelongsToWarehouse;
+
     protected $table = 'reject_stocks';
 
     protected $fillable = [

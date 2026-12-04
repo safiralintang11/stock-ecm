@@ -64,7 +64,8 @@ class ProductController extends Controller
 
     public function destroy(Product $product)
     {
-        if ($product->histories()->exists()) {
+        // Cek transaksi di SEMUA gudang (Master Produk dipakai bersama)
+        if ($product->histories()->withoutGlobalScope('warehouse')->exists()) {
             return back()->with('error', 'Produk sudah digunakan dalam transaksi dan tidak dapat dihapus. Nonaktifkan produk saja.');
         }
 

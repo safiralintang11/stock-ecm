@@ -24,18 +24,33 @@ class UserController extends Controller
     public function index(Request $request)
     {
         $search = trim((string) $request->input('search', ''));
+        $warehouseId = trim((string) $request->input('warehouse_id', ''));
+        $actor = $request->user();
 
         $users = User::query()
+            ->with('warehouse:id,code,name')
+            ->visibleTo($actor)
+            ->when($actor->isSuperAdmin() && $warehouseId !== '', fn ($q) => $q->where('warehouse_id', $warehouseId))
             ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
                 ->where('name', 'like', "%{$search}%")
                 ->orWhere('email', 'like', "%{$search}%")))
             ->orderBy('name')
             ->paginate(10)
-            ->withQueryString();
+            ->withQueryString()
+            ->through(fn (User $u) => [
+                'id' => $u->id,
+                'name' => $u->name,
+                'email' => $u->email,
+                'role' => $u->role,
+                'role_label' => $u->roleLabel(),
+                'warehouse_id' => $u->warehouse_id,
+                'warehouse' => $u->warehouse?->name,
+                'is_active' => $u->is_active,
+            ]);
 
         return Inertia::render('Users/Index', [
             'users' => $users,
-            'filters' => ['search' => $search],
+            'filters' => ['search' => $search, 'warehouse_id' => $warehouseId],
         ]);
     }
 
@@ -44,43 +59,65 @@ class UserController extends Controller
         $data = $request->validated();
         $user = User::create($data);
 
-        $this->engine->writeAudit('Create User', 'Users', null, null, ['id' => $user->id, 'name' => $user->name, 'role' => $user->role]);
+        $this->engine->writeAudit('Create User', 'Users', null, null, $this->auditData($user));
 
         return redirect()->route('users.index')->with('success', 'User berhasil ditambahkan.');
     }
 
     public function update(UserRequest $request, User $user)
     {
-        $before = ['name' => $user->name, 'email' => $user->email, 'role' => $user->role, 'is_active' => $user->is_active];
+        $before = $this->auditData($user);
 
         $data = $request->validated();
         if (empty($data['password'])) {
             unset($data['password']);
         }
 
+        if ($user->isSuperAdmin() && ($data['role'] ?? null) !== User::ROLE_SUPER_ADMIN && $this->superAdminCount() <= 1) {
+            return back()->with('error', 'Minimal harus ada satu Super Admin.');
+        }
+
         $user->update($data);
 
-        $this->engine->writeAudit('Update User', 'Users', null, $before, ['name' => $user->name, 'email' => $user->email, 'role' => $user->role, 'is_active' => $user->is_active]);
+        $this->engine->writeAudit('Update User', 'Users', null, $before, $this->auditData($user->fresh()));
 
         return redirect()->route('users.index')->with('success', 'User berhasil diperbarui.');
     }
 
-    public function destroy(User $user)
+    public function destroy(Request $request, User $user)
     {
+        abort_unless($request->user()->canManageUser($user), 403, 'Anda tidak dapat mengelola user dari gudang lain.');
+
         if ($user->id === auth()->id()) {
             return back()->with('error', 'Anda tidak dapat menghapus akun sendiri.');
         }
 
-        if ($user->isAdmin() && User::where('role', 'admin')->count() <= 1) {
-            return back()->with('error', 'Minimal harus ada satu Admin.');
+        if ($user->isSuperAdmin() && $this->superAdminCount() <= 1) {
+            return back()->with('error', 'Minimal harus ada satu Super Admin.');
         }
 
-        $name = $user->name;
+        $before = $this->auditData($user);
         $user->delete();
 
-        $this->engine->writeAudit('Delete User', 'Users', null, ['name' => $name], null);
+        $this->engine->writeAudit('Delete User', 'Users', null, $before, null);
 
         return redirect()->route('users.index')->with('success', 'User berhasil dihapus.');
+    }
+
+    protected function superAdminCount(): int
+    {
+        return User::where('role', User::ROLE_SUPER_ADMIN)->count();
+    }
+
+    protected function auditData(User $user): array
+    {
+        return [
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'role' => $user->roleLabel(),
+            'is_active' => (bool) $user->is_active,
+        ];
     }
 
     public function export(Request $request)
@@ -88,7 +125,7 @@ class UserController extends Controller
         $search = trim((string) $request->input('search', ''));
 
         return Excel::download(
-            new UsersExport($search),
+            new UsersExport($search, $request->user()),
             'users-'.now()->format('Ymd-His').'.xlsx'
         );
     }

@@ -1,6 +1,6 @@
 <script setup>
-import { ref, watch } from 'vue'
-import { Head, router, useForm } from '@inertiajs/vue3'
+import { computed, ref, watch } from 'vue'
+import { Head, router, useForm, usePage } from '@inertiajs/vue3'
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue'
 import TextInput from '@/Components/TextInput.vue'
 import PrimaryButton from '@/Components/PrimaryButton.vue'
@@ -17,10 +17,28 @@ const props = defineProps({
     filters: Object,
 })
 
-const search = ref(props.filters.search ?? '')
+const page = usePage()
+const me = computed(() => page.props.auth.user)
+const isSuperAdmin = computed(() => !!me.value?.is_super_admin)
+const warehouses = computed(() => page.props.warehouses ?? [])
 
-watch(search, (s) => {
-    router.get(route('users.index'), { search: s }, { preserveState: true, replace: true, debounce: 300 })
+const roleOptions = computed(() => [
+    ...(isSuperAdmin.value ? [{ value: 'super_admin', label: 'Super Admin (semua gudang)' }] : []),
+    { value: 'admin', label: 'Admin' },
+    { value: 'gudang', label: 'Gudang' },
+])
+
+const roleClass = (role) => ({
+    super_admin: 'bg-slate-800 text-white',
+    admin: 'bg-brown-100 text-brown-700',
+    gudang: 'bg-brand-100 text-brand-700',
+})[role] ?? 'bg-slate-100 text-slate-600'
+
+const search = ref(props.filters.search ?? '')
+const warehouseFilter = ref(props.filters.warehouse_id ?? '')
+
+watch([search, warehouseFilter], ([s, w]) => {
+    router.get(route('users.index'), { search: s, warehouse_id: w }, { preserveState: true, replace: true, debounce: 300 })
 })
 
 const modalOpen = ref(false)
@@ -31,6 +49,7 @@ const form = useForm({
     email: '',
     password: '',
     role: 'gudang',
+    warehouse_id: '',
     is_active: true,
 })
 
@@ -40,6 +59,7 @@ const openCreate = () => {
     form.email = ''
     form.password = ''
     form.role = 'gudang'
+    form.warehouse_id = isSuperAdmin.value ? (page.props.warehouse?.id ?? '') : me.value?.warehouse_id
     form.is_active = true
     form.clearErrors()
     modalOpen.value = true
@@ -51,6 +71,7 @@ const openEdit = (u) => {
     form.email = u.email
     form.password = ''
     form.role = u.role
+    form.warehouse_id = u.warehouse_id ?? ''
     form.is_active = u.is_active
     form.clearErrors()
     modalOpen.value = true
@@ -81,7 +102,9 @@ const confirmDelete = () => {
         <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h1 class="text-xl font-bold text-slate-800 sm:text-2xl">Users</h1>
-                <p class="text-sm text-slate-500">Kelola user dan hak akses (Admin / Gudang)</p>
+                <p class="text-sm text-slate-500">
+                    {{ isSuperAdmin ? 'Kelola user semua gudang (Super Admin / Admin / Gudang)' : `Kelola user ${page.props.warehouse?.name ?? ''}` }}
+                </p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <ExcelActions
@@ -96,8 +119,12 @@ const confirmDelete = () => {
         </div>
 
         <div class="rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div class="border-b border-slate-100 p-4">
+            <div class="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row">
                 <TextInput v-model="search" type="text" placeholder="Cari nama atau email..." class="w-full sm:max-w-xs" />
+                <select v-if="isSuperAdmin" v-model="warehouseFilter" class="rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500">
+                    <option value="">Semua Gudang</option>
+                    <option v-for="w in warehouses" :key="w.id" :value="w.id">{{ w.name }}</option>
+                </select>
             </div>
 
             <div class="overflow-x-auto">
@@ -107,6 +134,7 @@ const confirmDelete = () => {
                             <th class="px-4 py-3">Nama</th>
                             <th class="px-4 py-3">Email</th>
                             <th class="px-4 py-3 text-center">Role</th>
+                            <th class="px-4 py-3 text-center">Gudang</th>
                             <th class="px-4 py-3 text-center">Status</th>
                             <th class="px-4 py-3 text-center">Aksi</th>
                         </tr>
@@ -123,11 +151,12 @@ const confirmDelete = () => {
                             <td class="px-4 py-3 text-center">
                                 <span
                                     class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
-                                    :class="u.role === 'admin' ? 'bg-brown-100 text-brown-700' : 'bg-brand-100 text-brand-700'"
+                                    :class="roleClass(u.role)"
                                 >
-                                    {{ u.role === 'admin' ? 'ADMIN' : 'GUDANG' }}
+                                    {{ u.role_label.toUpperCase() }}
                                 </span>
                             </td>
+                            <td class="px-4 py-3 text-center text-slate-600">{{ u.warehouse ?? 'Semua' }}</td>
                             <td class="px-4 py-3 text-center">
                                 <span
                                     class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
@@ -183,11 +212,28 @@ const confirmDelete = () => {
                                 v-model="form.role"
                                 class="mt-1.5 w-full rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500"
                             >
-                                <option value="gudang">Gudang</option>
-                                <option value="admin">Admin</option>
+                                <option v-for="r in roleOptions" :key="r.value" :value="r.value">{{ r.label }}</option>
                             </select>
                             <InputError class="mt-2" :message="form.errors.role" />
                         </div>
+                    </div>
+
+                    <div v-if="form.role !== 'super_admin'">
+                        <InputLabel for="uwarehouse" value="Gudang *" />
+                        <select
+                            v-if="isSuperAdmin"
+                            id="uwarehouse"
+                            v-model="form.warehouse_id"
+                            class="mt-1.5 w-full rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500"
+                            required
+                        >
+                            <option value="" disabled>Pilih gudang</option>
+                            <option v-for="w in warehouses" :key="w.id" :value="w.id">{{ w.name }}</option>
+                        </select>
+                        <p v-else class="mt-1.5 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
+                            {{ page.props.warehouse?.name }}
+                        </p>
+                        <InputError class="mt-2" :message="form.errors.warehouse_id" />
                     </div>
 
                     <div class="flex items-center gap-2">

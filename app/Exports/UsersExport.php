@@ -15,13 +15,15 @@ class UsersExport implements FromCollection, WithHeadings, WithMapping, WithStyl
 {
     use ExportStyles;
 
-    public function __construct(private string $search = '')
+    public function __construct(private string $search = '', private ?User $actor = null)
     {
     }
 
     public function collection(): Collection
     {
         return User::query()
+            ->with('warehouse:id,code,name')
+            ->when($this->actor, fn ($q) => $q->visibleTo($this->actor))
             ->when($this->search !== '', fn ($q) => $q->where(fn ($w) => $w
                 ->where('name', 'like', "%{$this->search}%")
                 ->orWhere('email', 'like', "%{$this->search}%")))
@@ -31,7 +33,7 @@ class UsersExport implements FromCollection, WithHeadings, WithMapping, WithStyl
 
     public function headings(): array
     {
-        return ['Nama', 'Email', 'Role', 'Status'];
+        return ['Nama', 'Email', 'Role', 'Gudang', 'Status'];
     }
 
     public function map($user): array
@@ -40,6 +42,7 @@ class UsersExport implements FromCollection, WithHeadings, WithMapping, WithStyl
             $user->name,
             $user->email,
             $user->role,
+            $user->warehouse?->code,
             $user->is_active ? 'active' : 'inactive',
         ];
     }

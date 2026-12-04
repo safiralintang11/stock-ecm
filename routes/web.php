@@ -15,6 +15,7 @@ use App\Http\Controllers\StockMovementController;
 use App\Http\Controllers\StockOutController;
 use App\Http\Controllers\StockTransferController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\WarehouseSwitchController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -22,6 +23,9 @@ Route::get('/', fn () => redirect()->route('dashboard'));
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    // Pilih gudang aktif (Super Admin)
+    Route::post('/warehouse/switch', WarehouseSwitchController::class)->name('warehouse.switch');
 
     // Master Data
     Route::get('/products', [ProductController::class, 'index'])->name('products.index');

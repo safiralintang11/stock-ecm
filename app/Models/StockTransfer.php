@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class StockTransfer extends Model
 {
+    use Concerns\BelongsToWarehouse;
+
     protected $fillable = [
         'trx_no',
         'product_id',

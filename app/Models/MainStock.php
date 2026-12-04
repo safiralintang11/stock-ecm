@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class MainStock extends Model
 {
+    use Concerns\BelongsToWarehouse;
+
     protected $fillable = [
         'product_id',
         'qty',

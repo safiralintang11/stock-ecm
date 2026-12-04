@@ -18,9 +18,12 @@ class AuditLogController extends Controller
         $userId = trim((string) $request->input('user_id', ''));
         $from = trim((string) $request->input('from_date', ''));
         $to = trim((string) $request->input('to_date', ''));
+        $warehouseId = trim((string) $request->input('warehouse_id', ''));
+        $actor = $request->user();
 
         $logs = AuditLog::query()
-            ->with('user:id,name')
+            ->with(['user:id,name', 'warehouse:id,code,name'])
+            ->visibleTo($actor, $warehouseId)
             ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
                 ->where('action', 'like', "%{$search}%")
                 ->orWhere('sku', 'like', "%{$search}%")
@@ -35,8 +38,9 @@ class AuditLogController extends Controller
 
         return Inertia::render('AuditLogs/Index', [
             'logs' => $logs,
-            'users' => User::orderBy('name')->get(['id', 'name']),
+            'users' => User::visibleTo($actor)->orderBy('name')->get(['id', 'name']),
             'filters' => [
+                'warehouse_id' => $warehouseId,
                 'search' => $search,
                 'module' => $module,
                 'user_id' => $userId,
@@ -54,7 +58,9 @@ class AuditLogController extends Controller
                 trim((string) $request->input('module', '')),
                 trim((string) $request->input('user_id', '')),
                 trim((string) $request->input('from_date', '')),
-                trim((string) $request->input('to_date', ''))
+                trim((string) $request->input('to_date', '')),
+                $request->user(),
+                trim((string) $request->input('warehouse_id', ''))
             ),
             'audit-log-'.now()->format('Ymd-His').'.xlsx'
         );

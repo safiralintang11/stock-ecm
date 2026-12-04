@@ -1,6 +1,6 @@
 <script setup>
-import { ref } from 'vue'
-import { Head, router, useForm } from '@inertiajs/vue3'
+import { computed } from 'vue'
+import { Head, router, useForm, usePage } from '@inertiajs/vue3'
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue'
 import TextInput from '@/Components/TextInput.vue'
 import SecondaryButton from '@/Components/SecondaryButton.vue'
@@ -13,7 +13,11 @@ const props = defineProps({
     filters: Object,
 })
 
+const page = usePage()
+const isSuperAdmin = computed(() => !!page.props.auth.user?.is_super_admin)
+
 const filters = useForm({
+    warehouse_id: props.filters.warehouse_id ?? '',
     search: props.filters.search ?? '',
     module: props.filters.module ?? '',
     user_id: props.filters.user_id ?? '',
@@ -47,6 +51,10 @@ const timeOf = (log) => new Date(log.created_at).toLocaleString('id-ID', {
         <div class="rounded-2xl border border-slate-200 bg-white shadow-sm">
             <form class="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:flex-wrap" @submit.prevent="applyFilter">
                 <TextInput v-model="filters.search" type="text" placeholder="Action, SKU, alasan..." class="w-full sm:max-w-xs" />
+                <select v-if="isSuperAdmin" v-model="filters.warehouse_id" class="rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500">
+                    <option value="">Semua Gudang</option>
+                    <option v-for="w in $page.props.warehouses" :key="w.id" :value="w.id">{{ w.name }}</option>
+                </select>
                 <select v-model="filters.module" class="rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500">
                     <option value="">Semua Modul</option>
                     <option value="Master Produk">Master Produk</option>
@@ -67,6 +75,7 @@ const timeOf = (log) => new Date(log.created_at).toLocaleString('id-ID', {
                     <thead>
                         <tr class="border-b border-slate-100 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
                             <th class="px-4 py-3">Waktu</th>
+                            <th class="px-4 py-3 text-center">Gudang</th>
                             <th class="px-4 py-3 text-center">User</th>
                             <th class="px-4 py-3">Action</th>
                             <th class="px-4 py-3 text-center">Module</th>
@@ -77,10 +86,11 @@ const timeOf = (log) => new Date(log.created_at).toLocaleString('id-ID', {
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         <tr v-if="logs.data.length === 0">
-                            <td colspan="7" class="px-4 py-10 text-center text-slate-400">Tidak ada log</td>
+                            <td colspan="8" class="px-4 py-10 text-center text-slate-400">Tidak ada log</td>
                         </tr>
                         <tr v-for="log in logs.data" :key="log.id" class="hover:bg-slate-50">
                             <td class="px-4 py-3 whitespace-nowrap text-slate-600">{{ timeOf(log) }}</td>
+                            <td class="px-4 py-3 text-center text-xs font-semibold text-slate-600">{{ log.warehouse?.code ?? '-' }}</td>
                             <td class="px-4 py-3 text-center font-medium text-slate-700">{{ log.user?.name ?? '-' }}</td>
                             <td class="px-4 py-3 font-semibold text-slate-800">{{ log.action }}</td>
                             <td class="px-4 py-3 text-center">
