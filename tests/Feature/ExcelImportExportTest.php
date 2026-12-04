@@ -570,7 +570,7 @@ class ExcelImportExportTest extends TestCase
         $response->assertSessionHas('import_failures', function (array $failures) {
             return count($failures) === 1
                 && $failures[0]['row'] === 3
-                && str_contains($failures[0]['message'], 'tidak cukup')
+                && str_contains($failures[0]['message'], 'tidak mencukupi')
                 && $failures[0]['data']['sku_produk'] === 'PRD001';
         });
         $this->assertDatabaseHas('stock_transfers', ['qty' => 30]);
