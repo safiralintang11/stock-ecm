@@ -91,6 +91,7 @@ class ExcelImportExportTest extends TestCase
             route('stock-transfers.export'),
             route('stock-outs.export'),
             route('sisa-display.export'),
+            route('reject-stocks.export'),
             route('stock-adjustments.export'),
             route('users.export'),
             route('reports.stock-history.export'),
@@ -131,6 +132,7 @@ class ExcelImportExportTest extends TestCase
             route('reports.daily-stock.export', ['search' => '', 'date' => '']),
             route('reports.stock-movement.export', ['from_date' => '', 'to_date' => '']),
             route('display-stocks.export', ['search' => '', 'date' => '']),
+            route('reject-stocks.export', ['search' => '']),
         ];
 
         foreach ($urls as $url) {
@@ -153,6 +155,7 @@ class ExcelImportExportTest extends TestCase
             route('stock-transfers.template'),
             route('stock-outs.template'),
             route('sisa-display.template'),
+            route('reject-stocks.template'),
             route('stock-adjustments.template'),
             route('users.template'),
         ];

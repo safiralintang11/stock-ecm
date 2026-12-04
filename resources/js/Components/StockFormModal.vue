@@ -16,6 +16,7 @@ const props = defineProps({
     products: { type: Array, default: () => [] },
     mode: { type: String, default: 'qty' }, // qty | adjustment
     initialProductId: { type: [String, Number], default: '' },
+    initialQty: { type: [String, Number], default: '' },
     balanceLabel: { type: String, default: '' },
     balance: { type: Number, default: null },
     balances: { type: Object, default: null }, // map product_id -> available balance
@@ -43,7 +44,7 @@ watch(
     (open) => {
         if (open) {
             form.product_id = props.initialProductId || ''
-            form.qty = ''
+            form.qty = props.initialQty ?? ''
             form.trx_date = today
             form.note = ''
             form.scope = 'display'

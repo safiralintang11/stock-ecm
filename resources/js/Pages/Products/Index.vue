@@ -12,6 +12,7 @@ import ConfirmModal from '@/Components/ConfirmModal.vue'
 import StockBadge from '@/Components/StockBadge.vue'
 import ExcelActions from '@/Components/ExcelActions.vue'
 import Pagination from '@/Components/Pagination.vue'
+import BarcodePrintModal from '@/Components/BarcodePrintModal.vue'
 
 const props = defineProps({
     products: Object,
@@ -81,6 +82,9 @@ const confirmDelete = () => {
     })
 }
 
+// ---- Cetak barcode ----
+const barcodeTarget = ref(null)
+
 const displayQty = (p) => p.display_qty ?? 0
 const stockStatus = (p) => {
     const d = displayQty(p)
@@ -136,7 +140,7 @@ const stockStatus = (p) => {
                             <th class="px-4 py-3 text-right">Stock Utama</th>
                             <th class="px-4 py-3 text-right">Stock Display</th>
                             <th class="px-4 py-3 text-center">Status</th>
-                            <th v-if="canManage" class="px-4 py-3 text-center">Aksi</th>
+                            <th class="px-4 py-3 text-center">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
@@ -157,10 +161,11 @@ const stockStatus = (p) => {
                                 <StockBadge v-if="p.status === 'active'" :status="stockStatus(p)" class="ml-2" />
                             </td>
                             <td class="px-4 py-3 text-center"><StockBadge :status="p.status" /></td>
-                            <td v-if="canManage" class="px-4 py-3">
+                            <td class="px-4 py-3">
                                 <div class="flex justify-center gap-2">
-                                    <button class="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200" @click="openEdit(p)">Edit</button>
-                                    <button class="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100" @click="deleteTarget = p">Hapus</button>
+                                    <button class="rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-100" title="Cetak barcode karton" @click="barcodeTarget = p">Barcode</button>
+                                    <button v-if="canManage" class="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200" @click="openEdit(p)">Edit</button>
+                                    <button v-if="canManage" class="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100" @click="deleteTarget = p">Hapus</button>
                                 </div>
                             </td>
                         </tr>
@@ -230,6 +235,8 @@ const stockStatus = (p) => {
                 </form>
             </div>
         </Modal>
+
+        <BarcodePrintModal :show="!!barcodeTarget" :product="barcodeTarget" @close="barcodeTarget = null" />
 
         <!-- Delete confirm -->
         <ConfirmModal

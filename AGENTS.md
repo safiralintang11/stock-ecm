@@ -25,16 +25,17 @@ php -d extension=pdo_sqlite vendor/bin/phpunit   # alternatif bila `artisan test
 - fan@stockecm.test — Gudang
 
 ## Arsitektur
-- **Stock engine** (`app/Services/Stock/`): `StockEngine` (saldo, daily row, recalc, trx number, history, audit) + `StockInService`, `StockTransferService`, `StockOutService`, `StockAdjustmentService`. Semua operasi stok dibungkus `DB::transaction` + `lockForUpdate` — atomic.
+- **Stock engine** (`app/Services/Stock/`): `StockEngine` (saldo, daily row, recalc, trx number, history, audit) + `StockInService`, `StockTransferService`, `StockOutService`, `StockAdjustmentService`, `StockRejectService`. Semua operasi stok dibungkus `DB::transaction` + `lockForUpdate` — atomic.
 - **Saldo display harian**: tabel `display_stocks` per (product, tanggal): `opening + in - out + adjust = closing`. Opening hari baru = closing hari sebelumnya. `recalcForward()` menjaga konsistensi untuk entry backdated.
 - **OUT tidak mengurangi Stock Utama langsung** — hanya display.
+- **Stock Reject**: `reject_stocks` (saldo per produk + from_location main/display) + `stock_rejects` (histori, trx `RJ-YYYYMMDD-NNN`). Reject dari display mengurangi closing harian display; tidak bisa dikembalikan ke stok bagus. Import reject membaca sheet `Saldo Reject` (format export: kolom `Reject dari Utama`/`Reject dari Display`).
 - **Role**: `users.role` enum admin/gudang; middleware `admin` untuk menu Administration + Adjustment + CRUD produk.
-- **Histori**: `stock_histories` (ledger semua perubahan, before/after main & display) + `audit_logs` (read-only, jangan diubah).
+- **Histori**: `stock_histories` (ledger semua perubahan, before/after main & display; kolom type string, termasuk `REJECT`) + `audit_logs` (read-only, jangan diubah).
 
 ## Konvensi
 - Validasi via Form Request (`app/Http/Requests`).
 - Error domain dilempar sebagai `ValidationException::withMessages` agar tampil di form Inertia.
-- Nomor transaksi: `OUT-YYYYMMDD-NNN`, `ST-YYYYMMDD-NNN` (auto).
+- Nomor transaksi: `OUT-YYYYMMDD-NNN`, `ST-YYYYMMDD-NNN`, `RJ-YYYYMMDD-NNN` (auto).
 - Produk yang sudah punya transaksi tidak boleh dihapus — gunakan status inactive.
-- Frontend: pages di `resources/js/Pages`, komponen shared di `resources/js/Components` (StockFormModal reusable untuk input stok).
+- Frontend: pages di `resources/js/Pages`, komponen shared di `resources/js/Components` (StockFormModal reusable untuk input stok; BarcodeScanModal untuk scan barcode karton via kamera dengan `html5-qrcode` — kode barcode = SKU produk, 1 scan = transfer 1 karton sesuai `carton_qty`).
 - php.ini Laragon: extension `pdo_sqlite` diaktifkan untuk test suite.

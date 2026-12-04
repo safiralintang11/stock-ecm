@@ -13,6 +13,7 @@ class StockHistory extends Model
         'STOCK_DISPLAY',
         'OUT',
         'ADJUSTMENT',
+        'REJECT',
     ];
 
     protected $fillable = [

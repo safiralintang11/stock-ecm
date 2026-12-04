@@ -30,7 +30,7 @@ class StockTransferService
 
             if ($qty > $mainBefore) {
                 throw ValidationException::withMessages([
-                    'qty' => "Stock Utama tidak cukup. Tersedia {$mainBefore} {$product->unit}.",
+                    'qty' => "Stock tidak mencukupi. Stock Utama tersedia {$mainBefore} {$product->unit}, diminta {$qty} {$product->unit}.",
                 ]);
             }
 

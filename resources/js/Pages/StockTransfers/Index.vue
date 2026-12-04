@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { Head, router, useForm } from '@inertiajs/vue3'
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue'
 import TextInput from '@/Components/TextInput.vue'
@@ -10,6 +10,7 @@ import Modal from '@/Components/Modal.vue'
 import SecondaryButton from '@/Components/SecondaryButton.vue'
 import ProductSelect from '@/Components/ProductSelect.vue'
 import StockFormModal from '@/Components/StockFormModal.vue'
+import BarcodeScanModal from '@/Components/BarcodeScanModal.vue'
 import ExcelActions from '@/Components/ExcelActions.vue'
 import Pagination from '@/Components/Pagination.vue'
 
@@ -21,6 +22,41 @@ const props = defineProps({
 })
 
 const modalOpen = ref(false)
+const scanOpen = ref(false)
+
+// ---- Hasil scan barcode karton: 1 scan = 1 karton (qty = isi karton) ----
+const scanned = ref(null)
+const today = new Date().toISOString().slice(0, 10)
+const scanForm = useForm({ product_id: '', qty: '', trx_date: today, note: '' })
+
+const scanAvailable = computed(() => (scanned.value ? Number(props.balances?.[String(scanned.value.id)] ?? 0) : 0))
+const scanInsufficient = computed(() => !!scanned.value && Number(scanForm.qty) > scanAvailable.value)
+
+const onScanned = (product) => {
+    scanOpen.value = false
+    scanned.value = product
+    scanForm.product_id = product.id
+    scanForm.qty = Number(product.carton_qty ?? 1)
+    scanForm.trx_date = today
+    scanForm.note = 'Scan barcode karton'
+    scanForm.clearErrors()
+}
+
+const closeScanned = () => {
+    scanned.value = null
+}
+
+const saveScanned = (scanNext = false) => {
+    if (scanInsufficient.value) return
+
+    scanForm.post(route('stock-transfers.store'), {
+        preserveScroll: true,
+        onSuccess: () => {
+            scanned.value = null
+            if (scanNext) scanOpen.value = true
+        },
+    })
+}
 
 const filters = useForm({
     search: props.filters.search ?? '',
@@ -50,6 +86,17 @@ const applyFilter = () => {
                     import-route="stock-transfers.import"
                     can-import
                 />
+                <button
+                    type="button"
+                    title="Scan barcode karton"
+                    class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
+                    @click="scanOpen = true"
+                >
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 7h2v2h-2zM4 9h2v2H4zM9 9h2v2H9zM14 9h2v2h-2zM19 9h1v2h-1zM4 14h2v2H4zM9 14h2v2H9zM14 14h2v2h-2zM19 14h1v2h-1zM2 5a1 1 0 011-1h4a1 1 0 011 1v14a1 1 0 01-1 1H3a1 1 0 01-1-1V5z" />
+                    </svg>
+                    Scan
+                </button>
                 <PrimaryButton @click="modalOpen = true">+ Stock Transfer</PrimaryButton>
             </div>
         </div>
@@ -113,6 +160,57 @@ const applyFilter = () => {
             balance-label="Stock Utama tersedia"
             submit-label="Transfer"
             @close="modalOpen = false"
+        />
+
+        <!-- Konfirmasi hasil scan barcode karton -->
+        <Modal :show="!!scanned" max-width="md" @close="closeScanned">
+            <div v-if="scanned" class="p-6">
+                <h2 class="text-lg font-bold text-slate-800">Hasil Scan Karton</h2>
+                <p class="mt-1 text-sm text-slate-500">Transfer 1 karton dari Stock Utama ke Stock Display.</p>
+
+                <dl class="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-200 text-sm">
+                    <div class="flex justify-between gap-4 px-4 py-2.5">
+                        <dt class="text-slate-500">SKU</dt>
+                        <dd class="font-mono font-semibold text-slate-800">{{ scanned.sku }}</dd>
+                    </div>
+                    <div class="flex justify-between gap-4 px-4 py-2.5">
+                        <dt class="text-slate-500">Nama Produk</dt>
+                        <dd class="text-right font-semibold text-slate-800">{{ scanned.name }}</dd>
+                    </div>
+                    <div class="flex justify-between gap-4 px-4 py-2.5">
+                        <dt class="text-slate-500">Qty (isi karton)</dt>
+                        <dd class="font-bold tabular-nums text-brand-700">{{ scanForm.qty }} {{ scanned.unit }}</dd>
+                    </div>
+                    <div class="flex justify-between gap-4 px-4 py-2.5">
+                        <dt class="text-slate-500">Stock Utama tersedia</dt>
+                        <dd class="font-semibold tabular-nums" :class="scanInsufficient ? 'text-red-600' : 'text-slate-800'">
+                            {{ scanAvailable }} {{ scanned.unit }}
+                        </dd>
+                    </div>
+                </dl>
+
+                <p v-if="scanInsufficient" class="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-600">
+                    Stock tidak mencukupi. Stock Utama hanya {{ scanAvailable }} {{ scanned.unit }}, butuh {{ scanForm.qty }} {{ scanned.unit }} (1 karton).
+                </p>
+                <InputError class="mt-2" :message="scanForm.errors.qty || scanForm.errors.product_id || scanForm.errors.trx_date" />
+
+                <div class="mt-5 flex flex-wrap justify-end gap-2">
+                    <SecondaryButton type="button" @click="closeScanned">Batal</SecondaryButton>
+                    <SecondaryButton type="button" :disabled="scanInsufficient || scanForm.processing" @click="saveScanned(true)">
+                        Simpan &amp; Scan Lagi
+                    </SecondaryButton>
+                    <PrimaryButton type="button" :disabled="scanInsufficient || scanForm.processing" @click="saveScanned(false)">
+                        Simpan
+                    </PrimaryButton>
+                </div>
+            </div>
+        </Modal>
+
+        <BarcodeScanModal
+            :show="scanOpen"
+            :products="products"
+            @scanned="onScanned"
+            @close="scanOpen = false"
         />
     </AuthenticatedLayout>
 </template>

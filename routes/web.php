@@ -7,6 +7,7 @@ use App\Http\Controllers\DisplayStockController;
 use App\Http\Controllers\MainStockController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\RejectStockController;
 use App\Http\Controllers\SisaDisplayController;
 use App\Http\Controllers\StockAdjustmentController;
 use App\Http\Controllers\StockHistoryController;
@@ -63,6 +64,12 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/sisa-display/template', [SisaDisplayController::class, 'template'])->name('sisa-display.template');
     Route::post('/sisa-display', [SisaDisplayController::class, 'store'])->name('sisa-display.store');
     Route::post('/sisa-display/import', [SisaDisplayController::class, 'import'])->name('sisa-display.import');
+
+    Route::get('/reject-stocks', [RejectStockController::class, 'index'])->name('reject-stocks.index');
+    Route::get('/reject-stocks/export', [RejectStockController::class, 'export'])->name('reject-stocks.export');
+    Route::get('/reject-stocks/template', [RejectStockController::class, 'template'])->name('reject-stocks.template');
+    Route::post('/reject-stocks', [RejectStockController::class, 'store'])->name('reject-stocks.store');
+    Route::post('/reject-stocks/import', [RejectStockController::class, 'import'])->name('reject-stocks.import');
 
     // Reports
     Route::get('/reports/stock-history', [StockHistoryController::class, 'index'])->name('reports.stock-history');
